@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asistente de Brechas de Investigación - LinkAi + OpenAI</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+        }
+        
+        * {
+            transition: none !important;
+            animation: none !important;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef } = React;
+
+        const researchGaps = [
+            {
+                id: 1,
+                name: "Brecha de Conocimiento",
+                color: "bg-blue-500",
+                icon: "📚",
+                description: "Cuando un tema no se ha explorado lo suficiente",
+                howLinkAiHelps: "Resume los estudios existentes para que pueda ver lo que falta"
+            },
+            {
+                id: 2,
+                name: "Brecha Conceptual",
+                color: "bg-purple-500",
+                icon: "🔍",
+                description: "Cuando las ideas o definiciones carecen de claridad",
+                howLinkAiHelps: "Compara cómo diferentes autores definen conceptos clave"
+            },
+            {
+                id: 3,
+                name: "Brecha Teórica",
+                color: "bg-indigo-500",
+                icon: "💡",
+                description: "Cuando las teorías viejas no explican nuevas realidades",
+                howLinkAiHelps: "Mapea qué teorías se han aplicado"
+            },
+            {
+                id: 4,
+                name: "Brecha Empírica",
+                color: "bg-pink-500",
+                icon: "📊",
+                description: "Cuando los datos son débiles o contradictorios",
+                howLinkAiHelps: "Muestra contradicciones en hallazgos"
+            },
+            {
+                id: 5,
+                name: "Brecha Metodológica",
+                color: "bg-orange-500",
+                icon: "🔬",
+                description: "Cuando los métodos son obsoletos",
+                howLinkAiHelps: "Revisa diseños de investigación"
+            },
+            {
+                id: 6,
+                name: "Brecha de Población",
+                color: "bg-teal-500",
+                icon: "👥",
+                description: "Cuando se omiten grupos clave",
+                howLinkAiHelps: "Revela muestras subrepresentadas"
+            },
+            {
+                id: 7,
+                name: "Brecha Práctica",
+                color: "bg-green-500",
+                icon: "⚙️",
+                description: "Cuando los hallazgos no llegan a la práctica",
+                howLinkAiHelps: "Identifica dónde la investigación no llega a la práctica"
+            }
+        ];
+
+        async function callOpenAI(apiKey, messages) {
+            try {
+                const response = await fetch('https://api.openai.com/v1/chat/completions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiKey}`
+                    },
+                    body: JSON.stringify({
+                        model: 'gpt-4o-mini',
+                        messages: messages,
+                        temperature: 0.7,
+                        max_tokens: 1000
+                    })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error?.message || 'Error en la API');
+                }
+
+                const data = await response.json();
+                return data.choices[0].message.content;
+            } catch (error) {
+                throw error;
+            }
+        }
+
+        function App() {
+            const [step, setStep] = useState('welcome');
+            const [apiKey, setApiKey] = useState('');
+            const [researchTopic, setResearchTopic] = useState('');
+            const [selectedMode, setSelectedMode] = useState(null);
+            const [chatMessages, setChatMessages] = useState([]);
+            const [userInput, setUserInput] = useState('');
+            const [isTyping, setIsTyping] = useState(false);
+            const [analysisResults, setAnalysisResults] = useState(null);
+            const chatEndRef = useRef(null);
+
+            const modes = [
+                {
+                    id: 'chatbot',
+                    name: 'Chatbot Conversacional',
+                    icon: '💬',
+                    description: 'Asistente con IA',
+                    color: 'bg-blue-600'
+                },
+                {
+                    id: 'analysis',
+                    name: 'Análisis Automático',
+                    icon: '📈',
+                    description: 'IA identifica brechas',
+                    color: 'bg-pink-600'
+                }
+            ];
+
+            if (step === 'welcome') {
+                return (
+                    <div className="min-h-screen gradient-bg flex items-center justify-center p-6">
+                        <div className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full p-8">
+                            <div className="text-center mb-8">
+                                <div className="text-5xl mb-4">🔬</div>
+                                <h1 className="text-4xl font-bold text-gray-800 mb-3">
+                                    Asistente de Brechas de Investigación
+                                </h1>
+                                <p className="text-lg text-gray-600 mb-4">
+                                    Identifica las 7 lagunas de investigación
+                                </p>
+                                <div className="inline-flex gap-2">
+                                    <span className="bg-purple-600 text-white px-4 py-2 rounded-full text-sm font-semibold">
+                                        LinkAi
+                                    </span>
+                                    <span className="bg-green-600 text-white px-4 py-2 rounded-full text-sm font-semibold">
+                                        OpenAI
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="space-y-6">
+                                <div>
+                                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                        🔑 API Key de OpenAI
+                                    </label>
+                                    <input
+                                        type="password"
+                                        value={apiKey}
+                                        onChange={(e) => setApiKey(e.target.value)}
+                                        placeholder="sk-..."
+                                        className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl outline-none focus:border-purple-500"
+                                        autoComplete="off"
+                                    />
+                                    <p className="mt-1 text-xs text-gray-500">
+                                        Solo se usa en tu navegador
+                                    </p>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                        📝 Tema de investigación
+                                    </label>
+                                    <textarea
+                                        value={researchTopic}
+                                        onChange={(e) => setResearchTopic(e.target.value)}
+                                        placeholder="Ejemplo: Impacto del aprendizaje digital en escuelas rurales..."
+                                        className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl outline-none focus:border-purple-500 resize-none"
+                                        rows="4"
+                                        autoComplete="off"
+                                    />
+                                </div>
+
+                                <button
+                                    onClick={() => {
+                                        if (apiKey.trim() && researchTopic.trim()) {
+                                            setStep('selectMode');
+                                        }
+                                    }}
+                                    disabled={!apiKey.trim() || !researchTopic.trim()}
+                                    className={`w-full py-4 rounded-xl font-semibold text-white text-lg ${
+                                        apiKey.trim() && researchTopic.trim()
+                                            ? 'bg-purple-600 hover:bg-purple-700 cursor-pointer'
+                                            : 'bg-gray-300 cursor-not-allowed'
+                                    }`}
+                                >
+                                    Continuar →
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (step === 'selectMode') {
+                return (
+                    <div className="min-h-screen bg-gray-50 p-6">
+                        <div className="max-w-6xl mx-auto">
+                            <div className="text-center mb-8">
+                                <button
+                                    onClick={() => setStep('welcome')}
+                                    className="mb-4 text-purple-600 font-semibold"
+                                >
+                                    ← Volver
+                                </button>
+                                <h2 className="text-3xl font-bold text-gray-800 mb-2">
+                                    Selecciona tu modo
+                                </h2>
+                                <p className="text-gray-600">
+                                    Tema: <span className="font-semibold text-purple-600">{researchTopic}</span>
+                                </p>
+                            </div>
+
+                            <div className="grid md:grid-cols-2 gap-6">
+                                {modes.map((mode) => (
+                                    <div
+                                        key={mode.id}
+                                        onClick={() => {
+                                            setSelectedMode(mode.id);
+                                            setStep('assistant');
+                                            if (mode.id === 'chatbot') {
+                                                setChatMessages([{
+                                                    type: 'bot',
+                                                    text: `¡Hola! 👋\n\nTu tema: "${researchTopic}"\n\n¿Qué quieres explorar?`
+                                                }]);
+                                            }
+                                        }}
+                                        className="bg-white rounded-2xl shadow-lg p-6 cursor-pointer hover:shadow-xl"
+                                    >
+                                        <div className="flex items-start space-x-4">
+                                            <div className={`${mode.color} text-white text-3xl p-3 rounded-xl`}>
+                                                {mode.icon}
+                                            </div>
+                                            <div>
+                                                <h3 className="text-xl font-bold text-gray-800 mb-2">
+                                                    {mode.name}
+                                                </h3>
+                                                <p className="text-gray-600">
+                                                    {mode.description}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (step === 'assistant' && selectedMode === 'chatbot') {
+                const handleSendMessage = async () => {
+                    if (!userInput.trim() || isTyping) return;
+
+                    const newMsg = { type: 'user', text: userInput };
+                    setChatMessages(prev => [...prev, newMsg]);
+                    const currentInput = userInput;
+                    setUserInput('');
+                    setIsTyping(true);
+
+                    try {
+                        const gapsInfo = researchGaps.map(g => 
+                            `${g.name}: ${g.description}`
+                        ).join('\n');
+
+                        const history = chatMessages.map(msg => ({
+                            role: msg.type === 'user' ? 'user' : 'assistant',
+                            content: msg.text
+                        }));
+
+                        const messages = [
+                            {
+                                role: 'system',
+                                content: `Eres experto en brechas de investigación.\n\nTema del usuario: "${researchTopic}"\n\nBrechas:\n${gapsInfo}\n\nSé claro y breve.`
+                            },
+                            ...history,
+                            { role: 'user', content: currentInput }
+                        ];
+
+                        const response = await callOpenAI(apiKey, messages);
+                        setChatMessages(prev => [...prev, { type: 'bot', text: response }]);
+                    } catch (error) {
+                        setChatMessages(prev => [...prev, { 
+                            type: 'bot', 
+                            text: `❌ Error: ${error.message}` 
+                        }]);
+                    } finally {
+                        setIsTyping(false);
+                    }
+                };
+
+                return (
+                    <div style={{display: 'flex', flexDirection: 'column', height: '100vh', backgroundColor: '#f9fafb'}}>
+                        <div style={{backgroundColor: 'white', borderBottom: '1px solid #e5e7eb', padding: '1rem'}}>
+                            <div style={{maxWidth: '64rem', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
+                                <button
+                                    onClick={() => setStep('selectMode')}
+                                    style={{color: '#7c3aed', fontWeight: '600'}}
+                                >
+                                    ← Volver
+                                </button>
+                                <h3 style={{fontSize: '1.125rem', fontWeight: '700'}}>💬 Chatbot</h3>
+                                <div></div>
+                            </div>
+                        </div>
+
+                        <div style={{flex: 1, overflowY: 'auto', padding: '1.5rem'}}>
+                            <div style={{maxWidth: '64rem', margin: '0 auto'}}>
+                                {chatMessages.map((msg, idx) => (
+                                    <div
+                                        key={idx}
+                                        style={{
+                                            display: 'flex',
+                                            justifyContent: msg.type === 'user' ? 'flex-end' : 'flex-start',
+                                            marginBottom: '1rem'
+                                        }}
+                                    >
+                                        <div
+                                            style={{
+                                                maxWidth: '36rem',
+                                                padding: '1rem',
+                                                borderRadius: '1rem',
+                                                backgroundColor: msg.type === 'user' ? '#7c3aed' : 'white',
+                                                color: msg.type === 'user' ? 'white' : '#1f2937',
+                                                border: msg.type === 'bot' ? '1px solid #e5e7eb' : 'none'
+                                            }}
+                                        >
+                                            <p style={{whiteSpace: 'pre-line', margin: 0}}>{msg.text}</p>
+                                        </div>
+                                    </div>
+                                ))}
+                                {isTyping && (
+                                    <div style={{display: 'flex', justifyContent: 'flex-start', marginBottom: '1rem'}}>
+                                        <div style={{backgroundColor: 'white', border: '1px solid #e5e7eb', padding: '1rem', borderRadius: '1rem'}}>
+                                            <span>Escribiendo...</span>
+                                        </div>
+                                    </div>
+                                )}
+                                <div ref={chatEndRef} />
+                            </div>
+                        </div>
+
+                        <div style={{backgroundColor: 'white', borderTop: '1px solid #e5e7eb', padding: '1rem'}}>
+                            <div style={{maxWidth: '64rem', margin: '0 auto', display: 'flex', gap: '0.75rem'}}>
+                                <input
+                                    type="text"
+                                    value={userInput}
+                                    onChange={(e) => setUserInput(e.target.value)}
+                                    onKeyPress={(e) => {
+                                        if (e.key === 'Enter' && !isTyping) {
+                                            handleSendMessage();
+                                        }
+                                    }}
+                                    placeholder="Escribe aquí..."
+                                    disabled={isTyping}
+                                    style={{
+                                        flex: 1,
+                                        padding: '0.75rem 1rem',
+                                        border: '1px solid #d1d5db',
+                                        borderRadius: '0.75rem',
+                                        outline: 'none',
+                                        backgroundColor: isTyping ? '#f3f4f6' : 'white'
+                                    }}
+                                    autoComplete="off"
+                                />
+                                <button
+                                    onClick={handleSendMessage}
+                                    disabled={isTyping}
+                                    style={{
+                                        backgroundColor: isTyping ? '#9ca3af' : '#7c3aed',
+                                        color: 'white',
+                                        padding: '0.75rem 1.5rem',
+                                        borderRadius: '0.75rem',
+                                        fontWeight: '600',
+                                        border: 'none',
+                                        cursor: isTyping ? 'not-allowed' : 'pointer'
+                                    }}
+                                >
+                                    {isTyping ? '...' : 'Enviar'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (step === 'assistant' && selectedMode === 'analysis') {
+                const analyzeWithAI = async () => {
+                    setIsTyping(true);
+                    try {
+                        const gapsInfo = researchGaps.map(g => 
+                            `${g.id}. ${g.name}: ${g.description}`
+                        ).join('\n\n');
+
+                        const prompt = `Analiza este tema e identifica qué brechas existen:\n\nTEMA: "${researchTopic}"\n\nBRECHAS:\n${gapsInfo}\n\nResponde:\n1. Brechas que existen\n2. Por qué\n3. Recomendaciones`;
+
+                        const messages = [
+                            { role: 'system', content: 'Eres experto en metodología de investigación.' },
+                            { role: 'user', content: prompt }
+                        ];
+
+                        const analysis = await callOpenAI(apiKey, messages);
+                        
+                        const identifiedGaps = researchGaps.filter(gap => 
+                            analysis.toLowerCase().includes(gap.name.toLowerCase())
+                        );
+
+                        setAnalysisResults({
+                            aiAnalysis: analysis,
+                            identifiedGaps,
+                            topic: researchTopic
+                        });
+                    } catch (error) {
+                        alert(`Error: ${error.message}`);
+                    } finally {
+                        setIsTyping(false);
+                    }
+                };
+
+                if (analysisResults) {
+                    return (
+                        <div className="min-h-screen bg-gray-50 p-6">
+                            <div className="max-w-4xl mx-auto">
+                                <div className="bg-white rounded-2xl shadow-2xl p-8">
+                                    <div className="text-center mb-8">
+                                        <div className="text-5xl mb-4">✅</div>
+                                        <h2 className="text-3xl font-bold text-gray-800 mb-2">
+                                            Análisis Completado
+                                        </h2>
+                                    </div>
+
+                                    <div className="bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl p-6 mb-6">
+                                        <h3 className="font-bold text-gray-800 mb-3">🤖 Análisis de IA</h3>
+                                        <p className="text-gray-700" style={{whiteSpace: 'pre-line'}}>
+                                            {analysisResults.aiAnalysis}
+                                        </p>
+                                    </div>
+
+                                    <div className="mb-8">
+                                        <h3 className="font-bold text-gray-800 text-lg mb-4">🔍 Brechas Identificadas</h3>
+                                        {analysisResults.identifiedGaps.length > 0 ? (
+                                            <div className="space-y-3">
+                                                {analysisResults.identifiedGaps.map((gap) => (
+                                                    <div key={gap.id} className="bg-red-50 border-l-4 border-red-500 rounded-lg p-4">
+                                                        <div className="flex items-center space-x-3">
+                                                            <span className="text-2xl">{gap.icon}</span>
+                                                            <div>
+                                                                <h4 className="font-bold text-gray-800">{gap.name}</h4>
+                                                                <p className="text-sm text-gray-600">{gap.description}</p>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <div className="bg-green-50 rounded-lg p-4 text-center">
+                                                <p className="text-green-800">✅ No se identificaron brechas significativas</p>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <button
+                                        onClick={() => setStep('selectMode')}
+                                        className="w-full py-3 bg-purple-600 text-white rounded-xl hover:bg-purple-700 font-semibold"
+                                    >
+                                        ← Volver al menú
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    );
+                }
+
+                return (
+                    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
+                        <div className="max-w-3xl w-full">
+                            <div className="bg-white rounded-2xl shadow-2xl p-8">
+                                <div className="text-center mb-8">
+                                    <div className="text-5xl mb-4">🤖</div>
+                                    <h2 className="text-3xl font-bold text-gray-800 mb-3">
+                                        Análisis con IA
+                                    </h2>
+                                    <div className="bg-purple-50 rounded-xl p-4 mb-6">
+                                        <p className="text-purple-900 font-semibold">
+                                            📝 {researchTopic}
+                                        </p>
+                                    </div>
+
+                                    <button
+                                        onClick={analyzeWithAI}
+                                        disabled={isTyping}
+                                        className="w-full py-4 bg-purple-600 text-white rounded-xl hover:bg-purple-700 font-semibold text-lg disabled:bg-gray-400"
+                                    >
+                                        {isTyping ? 'Analizando...' : '🚀 Iniciar Análisis'}
+                                    </button>
+
+                                    <button
+                                        onClick={() => setStep('selectMode')}
+                                        className="mt-4 text-gray-600"
+                                    >
+                                        ← Volver
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            return null;
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
